@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # workload identity federation for claude-code-action
 
 concurrency:
   group: address-dependabot
@@ -94,7 +95,10 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         if: steps.pre-check.outcome == 'success' && steps.pre-check.outputs.pr_count != '0'
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY_ADDRESS_DEPENDABOT }}
+          # Workload identity federation: the Console rule only matches this
+          # workflow file on main, so a branch or PR cannot mint a token.
+          anthropic_federation_rule_id: fdrl_011sGkb5eZE4Rc6ybmhmuFdo
+          anthropic_organization_id: 727d193f-5e18-454f-9e6f-91770be8cfc9
           github_token: ${{ steps.app-token.outputs.token }}
           prompt: |
             You are running in CI to consolidate open Dependabot pull requests.
