@@ -717,6 +717,7 @@ import {
   PrivateLineageView,
 } from "@datarecce/ui/components/lineage/LineageViewOss";
 import { useRecceServerFlag } from "@datarecce/ui/contexts";
+import { useThemeColors } from "@datarecce/ui/hooks";
 import { trackLineageViewRender } from "@datarecce/ui/lib/api/track";
 
 // Wrap PrivateLineageView with forwardRef for testing purposes
@@ -732,6 +733,7 @@ import { toaster } from "@datarecce/ui/components/ui";
 import { useMultiNodesActionOss as useMultiNodesAction } from "@datarecce/ui/hooks/useMultiNodesActionOss";
 import { HttpError } from "@datarecce/ui/lib/fetchClient";
 import { useMutation } from "@tanstack/react-query";
+import { ReactFlow } from "@xyflow/react";
 
 // ============================================================================
 // Test Fixtures
@@ -937,6 +939,7 @@ describe("LineageView Component", () => {
     (useRecceServerFlag as Mock).mockReturnValue({ data: {} });
     (toReactFlow as Mock).mockReturnValue([[], [], {}]);
     (select as Mock).mockResolvedValue({ nodes: [] });
+    (useThemeColors as Mock).mockReturnValue({ isDark: false });
     mockReactFlowFitView = vi.fn().mockResolvedValue(undefined);
     mockReactFlowSetCenter = vi.fn().mockResolvedValue(undefined);
     mockReactFlowGetNodes = vi.fn().mockReturnValue([]);
@@ -1628,6 +1631,47 @@ describe("LineageView Component", () => {
       expect(
         screen.queryByTestId("lineage-view-topbar"),
       ).not.toBeInTheDocument();
+    });
+
+    // React Flow v13 follows the system color scheme by default (v12 defaulted
+    // to light), and the app never sets a `.light` class, so the canvas must
+    // force the mode from the app theme.
+    it("forces the light color mode and disables edge elevation on select", async () => {
+      const lineageGraph = createMockLineageGraph();
+      setupWithLineageGraph(lineageGraph);
+
+      render(
+        <TestWrapper>
+          <TestablePrivateLineageView interactive={true} ref={null} />
+        </TestWrapper>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId("reactflow")).toBeInTheDocument();
+      });
+      expect((ReactFlow as unknown as Mock).mock.lastCall?.[0]).toMatchObject({
+        forceColorMode: "light",
+        elevateEdgesOnSelect: false,
+      });
+    });
+
+    it("forces the dark color mode when the app theme is dark", async () => {
+      (useThemeColors as Mock).mockReturnValue({ isDark: true });
+      const lineageGraph = createMockLineageGraph();
+      setupWithLineageGraph(lineageGraph);
+
+      render(
+        <TestWrapper>
+          <TestablePrivateLineageView interactive={true} ref={null} />
+        </TestWrapper>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId("reactflow")).toBeInTheDocument();
+      });
+      expect((ReactFlow as unknown as Mock).mock.lastCall?.[0]).toMatchObject({
+        forceColorMode: "dark",
+      });
     });
 
     it("lets manual zoom go below the floor fitView will settle at", async () => {

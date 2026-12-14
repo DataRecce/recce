@@ -26,6 +26,9 @@ let registeredEdgeTypes: Record<string, unknown> = {};
 let registeredMiniMapNodeColor:
   | ((node: { data?: unknown }) => string)
   | undefined;
+// Track ReactFlow props whose defaults changed in React Flow v13
+let registeredForceColorMode: string | undefined;
+let registeredElevateEdgesOnSelect: boolean | undefined;
 
 vi.mock("../../../hooks/useIsDark", () => ({
   useIsDark: vi.fn(() => false),
@@ -70,6 +73,8 @@ vi.mock("@xyflow/react", () => ({
     onNodeDoubleClick,
     onPaneClick,
     fitView,
+    forceColorMode,
+    elevateEdgesOnSelect,
     children,
   }: {
     nodes: Array<{ id: string; type?: string; data?: unknown }>;
@@ -80,11 +85,15 @@ vi.mock("@xyflow/react", () => ({
     onNodeDoubleClick?: (event: React.MouseEvent, node: { id: string }) => void;
     onPaneClick?: () => void;
     fitView?: boolean;
+    forceColorMode?: string;
+    elevateEdgesOnSelect?: boolean;
     children?: React.ReactNode;
   }) => {
     // Store registered types for assertions
     registeredNodeTypes = nodeTypes || {};
     registeredEdgeTypes = edgeTypes || {};
+    registeredForceColorMode = forceColorMode;
+    registeredElevateEdgesOnSelect = elevateEdgesOnSelect;
 
     return (
       <div data-testid="react-flow">
@@ -232,6 +241,8 @@ describe("LineageCanvas", () => {
     registeredNodeTypes = {};
     registeredEdgeTypes = {};
     registeredMiniMapNodeColor = undefined;
+    registeredForceColorMode = undefined;
+    registeredElevateEdgesOnSelect = undefined;
     vi.mocked(useIsDark).mockReturnValue(false);
   });
 
@@ -266,6 +277,34 @@ describe("LineageCanvas", () => {
         "data-node-type",
         "lineageNode",
       );
+    });
+  });
+
+  // ==========================================================================
+  // ReactFlow Configuration Tests
+  // ==========================================================================
+
+  describe("ReactFlow configuration", () => {
+    // React Flow v13 follows the system color scheme by default (v12 defaulted
+    // to light), and the app never sets a `.light` class, so the canvas must
+    // force the mode from the app theme.
+    it("forces the light color mode when the app theme is light", () => {
+      render(<LineageCanvas {...createDefaultProps()} />);
+
+      expect(registeredForceColorMode).toBe("light");
+    });
+
+    it("forces the dark color mode when the app theme is dark", () => {
+      vi.mocked(useIsDark).mockReturnValue(true);
+      render(<LineageCanvas {...createDefaultProps()} />);
+
+      expect(registeredForceColorMode).toBe("dark");
+    });
+
+    it("disables edge elevation on select", () => {
+      render(<LineageCanvas {...createDefaultProps()} />);
+
+      expect(registeredElevateEdgesOnSelect).toBe(false);
     });
   });
 
