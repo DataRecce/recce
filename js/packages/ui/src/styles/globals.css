@@ -10,6 +10,7 @@
  * Colors are sourced from src/theme/colors.ts
  */
 
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 

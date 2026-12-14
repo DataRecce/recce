@@ -147,6 +147,7 @@ export function LineageCanvas({
     <Box sx={{ width: "100%", height }}>
       <NodeContextMenuContext.Provider value={onNodeContextMenu}>
         <ReactFlow
+          elevateEdgesOnSelect={false}
           nodes={nodes}
           edges={edges}
           onNodesChange={interactive ? onNodesChange : undefined}

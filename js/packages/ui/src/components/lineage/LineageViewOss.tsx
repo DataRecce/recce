@@ -65,7 +65,7 @@ import {
   useEdgesState,
   useNodesState,
   useReactFlow,
-  useStore,
+  useViewportStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import React, {
@@ -239,7 +239,7 @@ export function PrivateLineageView(
   const { apiClient } = useApiConfig();
   const queryClient = useQueryClient();
   const reactFlow = useReactFlow();
-  const isNodeContentVisible = useStore(
+  const isNodeContentVisible = useViewportStore(
     (state) => state.transform[2] > CONTENT_VISIBILITY_MIN_ZOOM,
   );
   const refResize = useRef<HTMLDivElement>(null);
@@ -1650,6 +1650,7 @@ export function PrivateLineageView(
             </>
           )}
           <ReactFlow
+            elevateEdgesOnSelect={false}
             proOptions={{
               hideAttribution: true,
             }}
@@ -1692,7 +1693,7 @@ export function PrivateLineageView(
             minZoom={EXPLORE_MIN_ZOOM}
             nodesDraggable={interactive}
             ref={refReactFlow as unknown as Ref<HTMLDivElement>}
-            colorMode={isDark ? "dark" : "light"}
+            forceColorMode={isDark ? "dark" : "light"}
           >
             <Background
               id="lineage-bg"

@@ -30,7 +30,7 @@ vi.mock("@xyflow/react", () => ({
     Top: "top",
     Bottom: "bottom",
   },
-  useStore: vi.fn(),
+  useViewportStore: vi.fn(),
 }));
 
 // Mock @datarecce/ui/hooks
@@ -86,7 +86,7 @@ import { GraphColumnNode } from "@datarecce/ui/components/lineage/GraphColumnNod
 import { useLineageViewContextSafe } from "@datarecce/ui/contexts";
 import { useThemeColors } from "@datarecce/ui/hooks";
 import { render, screen } from "@testing-library/react";
-import { useStore } from "@xyflow/react";
+import { useViewportStore } from "@xyflow/react";
 import React from "react";
 
 // ============================================================================
@@ -176,7 +176,7 @@ const createMockContext = (
 // ============================================================================
 
 describe("GraphColumnNode", () => {
-  const mockUseStore = useStore as Mock;
+  const mockUseViewportStore = useViewportStore as Mock;
   const mockUseThemeColors = useThemeColors as Mock;
   const mockUseLineageViewContextSafe = useLineageViewContextSafe as Mock;
   const mockedLineageColumnNode = LineageColumnNode as unknown as Mock;
@@ -190,7 +190,7 @@ describe("GraphColumnNode", () => {
     vi.clearAllMocks();
 
     canvasZoom = 1;
-    mockUseStore.mockImplementation(
+    mockUseViewportStore.mockImplementation(
       (selector: (state: { transform: [number, number, number] }) => unknown) =>
         selector({ transform: [0, 0, canvasZoom] }),
     );
