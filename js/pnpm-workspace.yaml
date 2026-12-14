@@ -22,7 +22,7 @@ overrides:
   '@emotion/styled': ^11.14.1
   '@mui/material': ^9.6.0
   '@mui/system': ^9.6.0
-  '@xyflow/react': 13.0.3
+  '@xyflow/react': ^13.0.3
   '@dagrejs/dagre': 3.1.0
   ag-grid-community: ^36.3.0
   ag-grid-react: ^36.3.0
