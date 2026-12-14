@@ -57,7 +57,7 @@ vi.mock("@xyflow/react", () => ({
     getNodes: () => [],
     getZoom: () => 1,
   }),
-  useStore: (selector: (state: { transform: number[] }) => unknown) =>
+  useViewportStore: (selector: (state: { transform: number[] }) => unknown) =>
     selector({ transform: [0, 0, 1] }),
 }));
 

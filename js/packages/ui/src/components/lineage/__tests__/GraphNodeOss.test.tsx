@@ -19,7 +19,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
   return {
     ...actual,
-    useStore: (selector: (state: { transform: number[] }) => unknown) =>
+    useViewportStore: (selector: (state: { transform: number[] }) => unknown) =>
       selector({ transform: [0, 0, 1] }),
   };
 });

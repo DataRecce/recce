@@ -23,8 +23,8 @@ export const EXPLORE_MIN_ZOOM = 0.1;
 /** Zoom must exceed this boundary before node and column content is rendered. */
 export const CONTENT_VISIBILITY_MIN_ZOOM = 0.3;
 
-/** Padding for fitView calls */
-export const FIT_VIEW_PADDING = 0.15;
+/** Per-side margin equivalent to v12's 0.15 padding: (1 - 1 / 1.15) / 2. */
+export const FIT_VIEW_PADDING = "6.52%";
 
 /** CSS filter for dimmed (non-highlighted) nodes and edges */
 export const DIM_FILTER = "opacity(0.4) grayscale(40%)";

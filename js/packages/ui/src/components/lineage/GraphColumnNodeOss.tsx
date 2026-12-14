@@ -12,7 +12,7 @@
  */
 
 import type { NodeProps } from "@xyflow/react";
-import { useStore } from "@xyflow/react";
+import { useViewportStore } from "@xyflow/react";
 import { type MouseEvent, memo } from "react";
 import type { LineageGraphColumnNode } from "../..";
 import { useLineageViewContextSafe } from "../../contexts";
@@ -50,7 +50,7 @@ function GraphColumnNodeComponent(nodeProps: GraphColumnNodeProps) {
   } = data;
 
   // Get zoom level for content visibility
-  const showContent = useStore(
+  const showContent = useViewportStore(
     (s) => s.transform[2] > CONTENT_VISIBILITY_MIN_ZOOM,
   );
 

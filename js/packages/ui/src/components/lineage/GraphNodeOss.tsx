@@ -23,7 +23,7 @@ import Popper from "@mui/material/Popper";
 import Stack from "@mui/material/Stack";
 import MuiTooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { type NodeProps, useStore } from "@xyflow/react";
+import { type NodeProps, useViewportStore } from "@xyflow/react";
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { LineageGraphNode } from "../..";
 import { COLUMN_HEIGHT } from "../..";
@@ -547,7 +547,7 @@ function GraphNodeComponent(nodeProps: GraphNodeProps) {
   const { id, resourceType, changeStatus, name } = data;
 
   // Get zoom level for content visibility
-  const showContent = useStore(
+  const showContent = useViewportStore(
     (s) => s.transform[2] > CONTENT_VISIBILITY_MIN_ZOOM,
   );
 

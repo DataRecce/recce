@@ -31,7 +31,7 @@ vi.mock("@xyflow/react", () => ({
     Top: "top",
     Bottom: "bottom",
   },
-  useStore: vi.fn(),
+  useViewportStore: vi.fn(),
 }));
 
 // Mock @datarecce/ui/hooks
@@ -179,7 +179,7 @@ import {
 } from "@datarecce/ui/contexts";
 import { useThemeColors } from "@datarecce/ui/hooks";
 import { render, screen } from "@testing-library/react";
-import { useStore } from "@xyflow/react";
+import { useViewportStore } from "@xyflow/react";
 import React from "react";
 
 // Cast the mocked LineageNode for assertions
@@ -281,7 +281,7 @@ const createMockLineageGraphContext = (overrides = {}) => ({
 // ============================================================================
 
 describe("GraphNode", () => {
-  const mockUseStore = useStore as Mock;
+  const mockUseViewportStore = useViewportStore as Mock;
   const mockUseThemeColors = useThemeColors as Mock;
   const mockUseLineageViewContextSafe = useLineageViewContextSafe as Mock;
   const mockUseLineageGraphContext = useLineageGraphContext as Mock;
@@ -295,7 +295,7 @@ describe("GraphNode", () => {
     vi.clearAllMocks();
 
     canvasZoom = 1;
-    mockUseStore.mockImplementation(
+    mockUseViewportStore.mockImplementation(
       (selector: (state: { transform: [number, number, number] }) => unknown) =>
         selector({ transform: [0, 0, canvasZoom] }),
     );
@@ -374,7 +374,7 @@ describe("GraphNode", () => {
 
       for (const resourceType of resourceTypes) {
         vi.clearAllMocks();
-        mockUseStore.mockImplementation(
+        mockUseViewportStore.mockImplementation(
           (
             selector: (state: {
               transform: [number, number, number];
