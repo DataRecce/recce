@@ -58,7 +58,18 @@ function check_server_status() {
     fi
 
     echo "Stopping the server..."
-    kill $(jobs -p) || true
+    SERVER_PID=$(jobs -p)
+    kill $SERVER_PID || true
+    # The server saves its state to Cloud on shutdown. Wait for that save
+    # to finish before the purge below.
+    for _ in $(seq 1 10); do
+        kill -0 $SERVER_PID 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 $SERVER_PID 2>/dev/null; then
+        echo "Server did not stop within 10 seconds."
+        exit 1
+    fi
     echo "Server stopped."
 }
 
