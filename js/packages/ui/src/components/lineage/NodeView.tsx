@@ -137,10 +137,7 @@ export interface NodeViewActionCallbacks {
 }
 
 export type AnalysisRunType =
-  | "profile_diff"
-  | "value_diff"
-  | "top_k_diff"
-  | "histogram_diff";
+  "profile_diff" | "value_diff" | "top_k_diff" | "histogram_diff";
 
 export interface RecentAnalysisRun {
   id: string;

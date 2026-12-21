@@ -28,11 +28,7 @@ import { getRowCountChangeDirection } from "../../../utils";
  * Action status values
  */
 export type ActionStatus =
-  | "pending"
-  | "running"
-  | "skipped"
-  | "success"
-  | "error";
+  "pending" | "running" | "skipped" | "success" | "error";
 
 /**
  * Progress information for running actions

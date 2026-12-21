@@ -1,9 +1,6 @@
 export type ComparisonRole = "base" | "current";
 export type StructuralChangeStatus =
-  | "added"
-  | "removed"
-  | "modified"
-  | "unchanged";
+  "added" | "removed" | "modified" | "unchanged";
 export type QuantitativeDirection = "increase" | "decrease" | "equal";
 
 export interface SemanticColorChannel {

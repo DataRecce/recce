@@ -240,17 +240,7 @@ export const colorAliases: Record<string, keyof typeof colors> = {
  * Type for accessing color shades
  */
 export type ColorShade =
-  | 50
-  | 100
-  | 200
-  | 300
-  | 400
-  | 500
-  | 600
-  | 700
-  | 800
-  | 900
-  | 950;
+  50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
 
 /**
  * Type for semantic color variants

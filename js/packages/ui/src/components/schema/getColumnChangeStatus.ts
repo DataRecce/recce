@@ -14,12 +14,7 @@
  * it", and the icon renders on any raw type delta regardless of cause.
  */
 export type ColumnChangeStatus =
-  | "added"
-  | "removed"
-  | "changed"
-  | "impacted"
-  | "unknown"
-  | "unchanged";
+  "added" | "removed" | "changed" | "impacted" | "unknown" | "unchanged";
 
 export interface ColumnChangeInput {
   baseIndex?: number;

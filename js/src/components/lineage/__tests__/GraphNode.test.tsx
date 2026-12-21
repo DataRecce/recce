@@ -552,10 +552,7 @@ describe("GraphNode", () => {
 
   describe("change analysis", () => {
     type ChangeCategory =
-      | "unknown"
-      | "breaking"
-      | "non_breaking"
-      | "partial_breaking";
+      "unknown" | "breaking" | "non_breaking" | "partial_breaking";
 
     const createMockCllNode = (changeCategory: ChangeCategory) => ({
       id: "test-node-1",

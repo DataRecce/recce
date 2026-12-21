@@ -10,12 +10,7 @@ import type {
 } from "./index";
 
 type CatalogStatus =
-  | "complete"
-  | "partial"
-  | "empty"
-  | "absent"
-  | "not_applicable"
-  | "unknown";
+  "complete" | "partial" | "empty" | "absent" | "not_applicable" | "unknown";
 
 describe("ServerInfoResult catalog coverage contract", () => {
   it("exports the canonical optional and nullable cloud payload", () => {

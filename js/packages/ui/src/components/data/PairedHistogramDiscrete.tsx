@@ -114,8 +114,7 @@ export interface PairedHistogramDiscreteRanksData {
  * sizes bars by per-side proportion; ranks mode sizes by rank position.
  */
 export type PairedHistogramDiscreteData =
-  | PairedHistogramDiscreteCountsData
-  | PairedHistogramDiscreteRanksData;
+  PairedHistogramDiscreteCountsData | PairedHistogramDiscreteRanksData;
 
 export interface PairedHistogramDiscreteProps {
   data: PairedHistogramDiscreteData;

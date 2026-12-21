@@ -74,12 +74,7 @@ export interface TimelineEventData {
  * Icon type mapping for events
  */
 type EventIconType =
-  | "create"
-  | "comment"
-  | "approve"
-  | "unapprove"
-  | "edit"
-  | "preset";
+  "create" | "comment" | "approve" | "unapprove" | "edit" | "preset";
 
 /**
  * Get the icon type for an event

@@ -73,12 +73,7 @@ export type ColumnType =
  * - 2: display with 2 decimal places
  */
 export type ColumnRenderMode =
-  | "raw"
-  | "percent"
-  | "delta"
-  | "percent_delta"
-  | "percent_change"
-  | 2;
+  "raw" | "percent" | "delta" | "percent_delta" | "percent_change" | 2;
 
 // ============================================================================
 // DataFrame Types
