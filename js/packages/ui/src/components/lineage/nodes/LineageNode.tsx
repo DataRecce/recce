@@ -64,10 +64,7 @@ export type SelectMode = "normal" | "selecting" | "action_result";
  * Change category from column-level lineage analysis
  */
 export type ChangeCategory =
-  | "breaking"
-  | "non_breaking"
-  | "partial_breaking"
-  | "unknown";
+  "breaking" | "non_breaking" | "partial_breaking" | "unknown";
 
 /**
  * Data structure for lineage node

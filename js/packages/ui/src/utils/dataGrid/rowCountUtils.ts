@@ -29,12 +29,7 @@ export interface RowCountRowData {
 }
 
 export type RowCountChangeDirection =
-  | "increase"
-  | "decrease"
-  | "unchanged"
-  | "added"
-  | "removed"
-  | "unavailable";
+  "increase" | "decrease" | "unchanged" | "added" | "removed" | "unavailable";
 
 // ============================================================================
 // Delta Calculation

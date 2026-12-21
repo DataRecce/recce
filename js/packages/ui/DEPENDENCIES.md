@@ -35,7 +35,7 @@ These are declared in `@datarecce/ui`'s `dependencies` and installed automatical
 | `ag-grid-community` | `^35.1.0` | Data grid |
 | `ag-grid-react` | `^35.1.0` | Data grid React bindings |
 | `chart.js` | `^4.5.0` | Charts |
-| `react-chartjs-2` | `^5.3.0` | Chart.js React bindings |
+| `react-chartjs-2` | `^5.3.0 \|\| ^6.0.0` | Chart.js React bindings. v6 is ESM-only with the same API and peers; `@datarecce/ui` is ESM-only too, so either major works. |
 
 ### Code Editor
 

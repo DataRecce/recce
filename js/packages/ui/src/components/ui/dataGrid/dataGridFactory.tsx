@@ -644,9 +644,7 @@ export type DataGridInput =
  * Union of all possible grid results from createDataGridFromData
  */
 export type DataGridFromDataResult =
-  | DataGridResult
-  | SchemaDataGridResult
-  | SingleEnvSchemaDataGridResult;
+  DataGridResult | SchemaDataGridResult | SingleEnvSchemaDataGridResult;
 
 /**
  * Alternative factory that accepts raw data instead of Run objects

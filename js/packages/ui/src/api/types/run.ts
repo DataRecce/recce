@@ -338,8 +338,7 @@ export interface ProfileDistributionUnsupportedResult {
  * ```
  */
 export type ProfileDistributionResult =
-  | ProfileDistributionOkResult
-  | ProfileDistributionUnsupportedResult;
+  ProfileDistributionOkResult | ProfileDistributionUnsupportedResult;
 
 // ============================================================================
 // Run - Full Discriminated Union Type

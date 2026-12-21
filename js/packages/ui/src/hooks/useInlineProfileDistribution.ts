@@ -42,11 +42,7 @@ import { useApiConfig } from "./useApiConfig";
  */
 
 export type InlineProfileDistributionStatus =
-  | "disabled"
-  | "loading"
-  | "ok"
-  | "unsupported"
-  | "error";
+  "disabled" | "loading" | "ok" | "unsupported" | "error";
 
 export interface UseInlineProfileDistributionOptions {
   /** dbt model name, sent as `params.model`. Required to fire the run. */

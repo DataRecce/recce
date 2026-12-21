@@ -13,13 +13,7 @@ import { type MouseEvent, memo, useState } from "react";
  * Action types available for checks
  */
 export type CheckActionType =
-  | "run"
-  | "approve"
-  | "edit"
-  | "delete"
-  | "duplicate"
-  | "copy"
-  | "preset";
+  "run" | "approve" | "edit" | "delete" | "duplicate" | "copy" | "preset";
 
 /**
  * Configuration for a check action

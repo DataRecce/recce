@@ -51,9 +51,7 @@ import { useCanceledRuns } from "./useCanceledRuns";
  * Maps to common data validation operations.
  */
 export type MultiNodesActionType =
-  | "row_count"
-  | "row_count_diff"
-  | "value_diff";
+  "row_count" | "row_count_diff" | "value_diff";
 
 /**
  * Properties passed to the tracking callback when an action is executed.
