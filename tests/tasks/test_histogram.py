@@ -9,6 +9,7 @@ import pytest
 from fastapi.encoders import jsonable_encoder
 
 import recce.tasks.histogram as histogram
+from recce.exceptions import RecceException
 from recce.tasks.histogram import (
     HistogramDiffCheckValidator,
     HistogramDiffParams,
@@ -268,13 +269,17 @@ class HistogramRows:
 
 
 class NumericHistogramQueryTask:
-    def __init__(self, base_rows, current_rows):
+    def __init__(self, base_rows, current_rows, *, fail_base=False, fail_current=False):
         self.base_rows = HistogramRows(base_rows)
         self.current_rows = HistogramRows(current_rows)
+        self.fail_base = fail_base
+        self.fail_current = fail_current
         self.executed_sql = []
 
     def execute_sql(self, sql, *, base):
         self.executed_sql.append(sql)
+        if (base and self.fail_base) or (not base and self.fail_current):
+            raise RuntimeError("warehouse query failed")
         return self.base_rows if base else self.current_rows
 
     def check_cancel(self):
@@ -397,59 +402,22 @@ def test_yearly_datetime_histogram_uses_additive_interval_spacing():
 
 
 @pytest.mark.usefixtures("ansi_date_trunc")
-def test_datetime_histogram_preserves_the_successful_side_when_one_query_fails():
-    """Catch a handled warehouse failure becoming a secondary ``None.rows`` exception."""
-    task = DatetimeHistogramQueryTask(
-        current_rows=[(date(2026, 1, 1), 4)],
-        fail_base=True,
-    )
+@pytest.mark.parametrize("side", ["base", "current"])
+@pytest.mark.parametrize("kind", ["numeric", "datetime"])
+def test_histogram_side_query_failure_fails_with_the_side_name(kind, side, capsys):
+    """Catch a failed side query being swallowed into a one-side result or printed to stdout."""
+    flags = {"fail_base": side == "base", "fail_current": side == "current"}
 
-    base, current, bin_edges = histogram.query_datetime_histogram(
-        task,
-        "orders",
-        "created_at",
-        date(2026, 1, 1),
-        date(2026, 1, 1),
-    )
-
-    assert bin_edges == [date(2026, 1, 1), date(2026, 1, 2)]
-    assert base == {"counts": []}
-    assert current == {"counts": [4]}
-
-
-def test_datetime_histogram_task_returns_a_stable_partial_payload_when_one_query_fails(monkeypatch):
-    """Catch a handled side failure omitting the public counts/total fields."""
-
-    class PartialDatetimeHistogramTask(HistogramDiffTask):
-        def execute_sql(self, sql, *, base):
-            if 'MIN("created_at")' in sql:
-                return [(date(2026, 1, 1), date(2026, 1, 1), 4 if base else 7)]
-            if base:
-                raise RuntimeError("base warehouse query failed")
-            return HistogramRows([(date(2026, 1, 1), 7)])
-
-        def check_cancel(self):
-            return None
-
-    adapter = MagicMock()
-    adapter.get_columns.return_value = [SimpleNamespace(column="created_at", dtype="TIMESTAMP")]
-    monkeypatch.setattr(histogram, "default_context", lambda: SimpleNamespace(adapter=adapter))
-    task = PartialDatetimeHistogramTask(
-        {
-            "model": "orders",
-            "column_name": "created_at",
-            "column_type": "TIMESTAMP",
-        }
-    )
-
-    assert task.execute() == {
-        "base": {"counts": [], "total": 4},
-        "current": {"counts": [7], "total": 7},
-        "min": date(2026, 1, 1),
-        "max": date(2026, 1, 1),
-        "bin_edges": [date(2026, 1, 1), date(2026, 1, 2)],
-        "labels": None,
-    }
+    with pytest.raises(RecceException, match=f"^Histogram query failed in the {side} environment$"):
+        if kind == "numeric":
+            task = NumericHistogramQueryTask([(0, 1)], [(0, 1)], **flags)
+            histogram.query_numeric_histogram(
+                task, "numbers", "amount", "INTEGER", Decimal("0"), Decimal("1"), 1, adapter_type="duckdb"
+            )
+        else:
+            task = DatetimeHistogramQueryTask([(date(2026, 1, 1), 1)], [(date(2026, 1, 1), 1)], **flags)
+            histogram.query_datetime_histogram(task, "orders", "created_at", date(2026, 1, 1), date(2026, 1, 1))
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize(
