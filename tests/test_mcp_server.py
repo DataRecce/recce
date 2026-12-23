@@ -1582,7 +1582,7 @@ class TestRecceMCPServer:
                 side_effect=AssertionError("time-only type reached SQL"),
             ),
         ):
-            with pytest.raises(ValueError, match="not supported for histogram analysis"):
+            with pytest.raises(ValueError, match="supports numeric columns only"):
                 await server._tool_histogram_diff({"model": "my_model", "column_name": "event_time"})
 
     @pytest.mark.asyncio
@@ -1983,6 +1983,26 @@ class TestRecceMCPServer:
 
         assert "base" in result
         mock_result.model_dump.assert_called_once_with(mode="json")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("column_type", ["DATE", "TIMESTAMP", "VARCHAR"])
+    async def test_tool_histogram_diff_rejects_a_non_numeric_column_before_any_run(self, mcp_server, column_type):
+        """Catch the MCP tool running a histogram on a column type that the web UI does not offer."""
+        server, mock_context = mcp_server
+        mock_context.build_name_to_unique_id_index.return_value = {"orders": "model.p.orders"}
+        mock_context.get_model.return_value = {"columns": {"order_date": {"name": "order_date", "type": column_type}}}
+
+        with patch.object(HistogramDiffTask, "execute") as execute:
+            with pytest.raises(
+                ValueError,
+                match=(
+                    "^histogram_diff supports numeric columns only. "
+                    f"Column 'order_date' in model 'orders' has type {column_type}.$"
+                ),
+            ):
+                await server._tool_histogram_diff({"model": "orders", "column_name": "order_date"})
+
+        execute.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_tool_histogram_diff_case_insensitive_column(self, mcp_server):

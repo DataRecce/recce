@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from recce.adapter.histogram_bucketing import select_histogram_bucketing
 from recce.core import default_context
 from recce.event import log_performance
+from recce.exceptions import RecceException
 from recce.models import Check
 from recce.tasks import Task
 from recce.tasks.core import CheckValidator, TaskResultDiffer
@@ -66,6 +67,9 @@ sql_integer_types = [
 
 sql_not_supported_types = [
     "CHAR",
+    "CHARACTER",
+    "CHARACTER VARYING",
+    "STRING",
     "VARCHAR",
     "TINYTEXT",
     "TEXT",
@@ -90,7 +94,7 @@ sql_not_supported_types = [
 ]
 
 sql_not_supported_types_pattern = [
-    r"^(CHAR|VARCHAR|NCHAR|NVARCHAR|VARCHAR2|NVARCHAR2)\(\d+\)$",  # String types with lengths
+    r"^(CHAR|CHARACTER|CHARACTER VARYING|STRING|VARCHAR|NCHAR|NVARCHAR|VARCHAR2|NVARCHAR2)\(\d+\)$",  # String types with lengths
 ]
 
 sql_time_only_type_pattern = re.compile(
@@ -122,6 +126,10 @@ def _is_histogram_supported(column_type):
         if re.match(pattern, normalized_type):
             return False
     return True
+
+
+def supports_histogram_diff(column_type):
+    return _is_histogram_supported(column_type) and not _is_datetime_histogram_type(column_type)
 
 
 def is_integral_histogram_type(column_type):
@@ -443,6 +451,17 @@ def _get_physical_histogram_column_types(dbt_adapter, node, column):
     return physical_types[0], physical_types[1]
 
 
+def _execute_histogram_sql(task, sql, *, base):
+    side = "base" if base else "current"
+    try:
+        return task.execute_sql(sql, base=base)
+    except Exception as e:
+        logger.warning("Histogram query failed in the %s environment: %s", side, e)
+        raise RecceException(f"Histogram query failed in the {side} environment") from e
+    finally:
+        task.check_cancel()
+
+
 def query_numeric_histogram(
     task,
     node,
@@ -480,55 +499,38 @@ def query_numeric_histogram(
         len(histogram_sql),
     )
 
-    base = None
-    try:
-        base = task.execute_sql(histogram_sql, base=True)
-    except Exception as e:
-        print(e)
-    finally:
-        task.check_cancel()
+    base = _execute_histogram_sql(task, histogram_sql, base=True)
+    curr = _execute_histogram_sql(task, histogram_sql, base=False)
 
-    curr = None
-    try:
-        curr = task.execute_sql(histogram_sql, base=False)
-    except Exception as e:
-        print(e)
-    finally:
-        task.check_cancel()
-
-    base_result = {}
-    curr_result = {}
     labels = [
         f"{_decimal_sql_literal(edge)}-{_decimal_sql_literal(edge + geometry.width)}" for edge in geometry.bin_edges
     ]
     bin_edges = [_decimal_result_value(edge) for edge in geometry.bin_edges]
 
-    if base is not None:
-        counts = [0] * num_bins
-        for row in base.rows:
-            bin = row[0]
-            count = row[1]
-            if bin is not None:
-                i = int(bin)
-                if i < 0 or i >= num_bins:
-                    raise ValueError(f"Histogram bucket {i} is outside the computed edge domain")
-                counts[i] = count
-        base_result = {
-            "counts": counts,
-        }
-    if curr is not None:
-        counts = [0] * num_bins
-        for row in curr.rows:
-            bin = row[0]
-            count = row[1]
-            if bin is not None:
-                i = int(bin)
-                if i < 0 or i >= num_bins:
-                    raise ValueError(f"Histogram bucket {i} is outside the computed edge domain")
-                counts[i] = count
-        curr_result = {
-            "counts": counts,
-        }
+    counts = [0] * num_bins
+    for row in base.rows:
+        bin = row[0]
+        count = row[1]
+        if bin is not None:
+            i = int(bin)
+            if i < 0 or i >= num_bins:
+                raise ValueError(f"Histogram bucket {i} is outside the computed edge domain")
+            counts[i] = count
+    base_result = {
+        "counts": counts,
+    }
+    counts = [0] * num_bins
+    for row in curr.rows:
+        bin = row[0]
+        count = row[1]
+        if bin is not None:
+            i = int(bin)
+            if i < 0 or i >= num_bins:
+                raise ValueError(f"Histogram bucket {i} is outside the computed edge domain")
+            counts[i] = count
+    curr_result = {
+        "counts": counts,
+    }
     return base_result, curr_result, bin_edges, labels
 
 
@@ -572,9 +574,7 @@ def query_datetime_histogram(task, node, column, min_value, max_value):
         return _render_date_trunc(unit, column)
 
     days_delta = (max_value - min_value).days
-    # _type = None
     if days_delta > 365 * 4:
-        _type = "yearly"
         dmin = date(min_value.year, 1, 1)
         if max_value.year < date.max.year:
             dmax = date(max_value.year, 1, 1) + relativedelta(years=+1)
@@ -594,7 +594,6 @@ def query_datetime_histogram(task, node, column, min_value, max_value):
         ORDER BY year
         """
     elif days_delta > 60:
-        _type = "monthly"
         interval = relativedelta(months=+1)
         dmin = date(min_value.year, min_value.month, 1)
         if max_value.year < date.max.year or max_value.month < 12:
@@ -613,7 +612,6 @@ def query_datetime_histogram(task, node, column, min_value, max_value):
         ORDER BY month
         """
     else:
-        _type = "daily"
         interval = relativedelta(days=+1)
         dmin = date(min_value.year, min_value.month, min_value.day)
         if max_value < date.max:
@@ -636,27 +634,10 @@ def query_datetime_histogram(task, node, column, min_value, max_value):
         ORDER BY day
         """
 
-    base = None
-    curr = None
-    try:
-        base = task.execute_sql(sql, base=True)
-    except Exception as e:
-        print(e)
-    finally:
-        task.check_cancel()
-    try:
-        curr = task.execute_sql(sql, base=False)
-    except Exception as e:
-        print(e)
-    finally:
-        task.check_cancel()
-
-    print(_type)
+    base = _execute_histogram_sql(task, sql, base=True)
+    curr = _execute_histogram_sql(task, sql, base=False)
 
     def build_result(query_result):
-        if query_result is None:
-            return {"counts": []}
-
         counts = [0] * num_buckets
         for value, count in query_result.rows:
             edge_value = value.date() if isinstance(value, datetime) else value

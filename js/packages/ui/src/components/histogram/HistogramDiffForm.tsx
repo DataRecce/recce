@@ -25,6 +25,9 @@ import { isDatetimeHistogramType } from "./histogramType";
 function isStringDataType(columnType: string) {
   const stringDataTypes = [
     "CHAR",
+    "CHARACTER",
+    "CHARACTER VARYING",
+    "STRING",
     "VARCHAR",
     "TINYTEXT",
     "TEXT",
@@ -49,7 +52,8 @@ function isStringDataType(columnType: string) {
   }
 
   // Match types that have a length specification (e.g., VARCHAR(255))
-  const regex = /^(VARCHAR|NVARCHAR|VARCHAR2|NVARCHAR2|CHAR|NCHAR)\(\d+\)$/;
+  const regex =
+    /^(VARCHAR|NVARCHAR|VARCHAR2|NVARCHAR2|CHAR|NCHAR|CHARACTER|CHARACTER VARYING|STRING)\(\d+\)$/;
   return regex.test(normalizedType);
 }
 

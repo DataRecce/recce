@@ -9,6 +9,7 @@ import pytest
 from fastapi.encoders import jsonable_encoder
 
 import recce.tasks.histogram as histogram
+from recce.exceptions import RecceException
 from recce.tasks.histogram import (
     HistogramDiffCheckValidator,
     HistogramDiffParams,
@@ -19,7 +20,7 @@ from recce.tasks.histogram import (
 HISTOGRAM_TYPE_POLICY = json.loads(
     (Path(__file__).parents[1] / "fixtures" / "histogram_type_policy.json").read_text(encoding="utf-8")
 )
-UNSUPPORTED_TIME_TYPES = [case["type"] for case in HISTOGRAM_TYPE_POLICY if not case["backend_supported"]]
+UNSUPPORTED_TYPES = [case["type"] for case in HISTOGRAM_TYPE_POLICY if not case["backend_supported"]]
 SUPPORTED_TEMPORAL_TYPES = [
     case["type"] for case in HISTOGRAM_TYPE_POLICY if case["backend_supported"] and not case["picker_supported"]
 ]
@@ -268,13 +269,17 @@ class HistogramRows:
 
 
 class NumericHistogramQueryTask:
-    def __init__(self, base_rows, current_rows):
+    def __init__(self, base_rows, current_rows, *, fail_base=False, fail_current=False):
         self.base_rows = HistogramRows(base_rows)
         self.current_rows = HistogramRows(current_rows)
+        self.fail_base = fail_base
+        self.fail_current = fail_current
         self.executed_sql = []
 
     def execute_sql(self, sql, *, base):
         self.executed_sql.append(sql)
+        if (base and self.fail_base) or (not base and self.fail_current):
+            raise RuntimeError("warehouse query failed")
         return self.base_rows if base else self.current_rows
 
     def check_cancel(self):
@@ -397,59 +402,22 @@ def test_yearly_datetime_histogram_uses_additive_interval_spacing():
 
 
 @pytest.mark.usefixtures("ansi_date_trunc")
-def test_datetime_histogram_preserves_the_successful_side_when_one_query_fails():
-    """Catch a handled warehouse failure becoming a secondary ``None.rows`` exception."""
-    task = DatetimeHistogramQueryTask(
-        current_rows=[(date(2026, 1, 1), 4)],
-        fail_base=True,
-    )
+@pytest.mark.parametrize("side", ["base", "current"])
+@pytest.mark.parametrize("kind", ["numeric", "datetime"])
+def test_histogram_side_query_failure_fails_with_the_side_name(kind, side, capsys):
+    """Catch a failed side query being swallowed into a one-side result or printed to stdout."""
+    flags = {"fail_base": side == "base", "fail_current": side == "current"}
 
-    base, current, bin_edges = histogram.query_datetime_histogram(
-        task,
-        "orders",
-        "created_at",
-        date(2026, 1, 1),
-        date(2026, 1, 1),
-    )
-
-    assert bin_edges == [date(2026, 1, 1), date(2026, 1, 2)]
-    assert base == {"counts": []}
-    assert current == {"counts": [4]}
-
-
-def test_datetime_histogram_task_returns_a_stable_partial_payload_when_one_query_fails(monkeypatch):
-    """Catch a handled side failure omitting the public counts/total fields."""
-
-    class PartialDatetimeHistogramTask(HistogramDiffTask):
-        def execute_sql(self, sql, *, base):
-            if 'MIN("created_at")' in sql:
-                return [(date(2026, 1, 1), date(2026, 1, 1), 4 if base else 7)]
-            if base:
-                raise RuntimeError("base warehouse query failed")
-            return HistogramRows([(date(2026, 1, 1), 7)])
-
-        def check_cancel(self):
-            return None
-
-    adapter = MagicMock()
-    adapter.get_columns.return_value = [SimpleNamespace(column="created_at", dtype="TIMESTAMP")]
-    monkeypatch.setattr(histogram, "default_context", lambda: SimpleNamespace(adapter=adapter))
-    task = PartialDatetimeHistogramTask(
-        {
-            "model": "orders",
-            "column_name": "created_at",
-            "column_type": "TIMESTAMP",
-        }
-    )
-
-    assert task.execute() == {
-        "base": {"counts": [], "total": 4},
-        "current": {"counts": [7], "total": 7},
-        "min": date(2026, 1, 1),
-        "max": date(2026, 1, 1),
-        "bin_edges": [date(2026, 1, 1), date(2026, 1, 2)],
-        "labels": None,
-    }
+    with pytest.raises(RecceException, match=f"^Histogram query failed in the {side} environment$"):
+        if kind == "numeric":
+            task = NumericHistogramQueryTask([(0, 1)], [(0, 1)], **flags)
+            histogram.query_numeric_histogram(
+                task, "numbers", "amount", "INTEGER", Decimal("0"), Decimal("1"), 1, adapter_type="duckdb"
+            )
+        else:
+            task = DatetimeHistogramQueryTask([(date(2026, 1, 1), 1)], [(date(2026, 1, 1), 1)], **flags)
+            histogram.query_datetime_histogram(task, "orders", "created_at", date(2026, 1, 1), date(2026, 1, 1))
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.parametrize(
@@ -1245,6 +1213,12 @@ def test_validator():
         )
 
 
+@pytest.mark.parametrize("case", HISTOGRAM_TYPE_POLICY, ids=lambda case: case["type"])
+def test_supports_histogram_diff_matches_the_web_ui_picker(case):
+    """Catch the MCP type rule drifting from supportsHistogramDiff in the web UI, which reads the same fixture."""
+    assert histogram.supports_histogram_diff(case["type"]) is case["picker_supported"]
+
+
 def test_is_column_type_supported_by_histogram():
     assert _is_histogram_supported("varchar") is False
     assert _is_histogram_supported("varchar(16)") is False
@@ -1310,9 +1284,9 @@ def test_supported_temporal_aliases_use_datetime_execution_and_result_shape(colu
     }
 
 
-@pytest.mark.parametrize("column_type", UNSUPPORTED_TIME_TYPES)
-def test_histogram_task_rejects_every_time_alias_before_context_or_sql(column_type, monkeypatch):
-    """Catch time-only aliases reaching adapter setup or a warehouse query."""
+@pytest.mark.parametrize("column_type", UNSUPPORTED_TYPES)
+def test_histogram_task_rejects_every_unsupported_type_before_context_or_sql(column_type, monkeypatch):
+    """Catch unsupported types reaching adapter setup or a warehouse query."""
 
     def fail_if_context_is_opened():
         raise AssertionError("unsupported histogram type reached adapter setup")
@@ -1329,9 +1303,9 @@ def test_histogram_task_rejects_every_time_alias_before_context_or_sql(column_ty
         )
 
 
-@pytest.mark.parametrize("column_type", UNSUPPORTED_TIME_TYPES)
-def test_histogram_check_validator_rejects_every_time_alias(column_type):
-    """Catch saved checks accepting an alias that direct histogram tasks reject."""
+@pytest.mark.parametrize("column_type", UNSUPPORTED_TYPES)
+def test_histogram_check_validator_rejects_every_unsupported_type(column_type):
+    """Catch saved checks accepting a type that direct histogram tasks reject."""
     with pytest.raises(ValueError, match="not supported for histogram analysis"):
         HistogramDiffCheckValidator().validate(
             {
