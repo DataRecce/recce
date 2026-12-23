@@ -47,7 +47,7 @@ from recce.exceptions import RecceException
 from recce.schema_evidence import run_result_is_approvable
 from recce.server import RecceServerMode
 from recce.tasks.dataframe import DataFrame
-from recce.tasks.histogram import HistogramDiffTask
+from recce.tasks.histogram import HistogramDiffTask, supports_histogram_diff
 from recce.tasks.rowcount import (
     PERMISSION_DENIED_INDICATORS,
     SYNTAX_ERROR_INDICATORS,
@@ -119,6 +119,14 @@ class InstanceSpawningError(RuntimeError):
         super().__init__("Recce Cloud instance is still spawning; retry shortly.")
 
 
+def _require_numeric_histogram_column(model: str, column_name: str, column_type: str) -> None:
+    if not supports_histogram_diff(column_type):
+        raise ValueError(
+            f"histogram_diff supports numeric columns only. "
+            f"Column '{column_name}' in model '{model}' has type {column_type}."
+        )
+
+
 class CloudBackend:
     """MCP tool backend that proxies calls to a Recce Cloud session instance."""
 
@@ -129,7 +137,6 @@ class CloudBackend:
         "value_diff": "value_diff",
         "value_diff_detail": "value_diff_detail",
         "top_k_diff": "top_k_diff",
-        "histogram_diff": "histogram_diff",
     }
 
     # Both read the dbt manifests, so neither has a Task in dbt_supported_registry:
@@ -190,6 +197,8 @@ class CloudBackend:
             return await self._tool_schema_diff(arguments)
         if name == "query":
             return await self._tool_query(arguments)
+        if name == "histogram_diff":
+            return await self._tool_histogram_diff(arguments)
         if name in self.RUN_TOOL_TYPES:
             return await self._tool_run_backed(self.RUN_TOOL_TYPES[name], arguments)
         if name == "list_checks":
@@ -249,12 +258,33 @@ class CloudBackend:
         params = {k: v for k, v in arguments.items() if k != "base"}
         return await self._tool_run_backed(run_type, params)
 
+    async def _tool_histogram_diff(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        model = arguments.get("model")
+        column_name = arguments.get("column_name")
+        if not model:
+            raise ValueError("model is required")
+        if not column_name:
+            raise ValueError("column_name is required")
+
+        nodes = (await self._request("POST", "select", json={"select": model})).get("nodes") or []
+        model_id = nodes[0] if nodes else model
+        model_info = await self._request("GET", f"models/{quote(model_id, safe='')}")
+        columns = ((model_info.get("model") or {}).get("current") or {}).get("columns") or {}
+        col_info = columns.get(column_name) or columns.get(column_name.upper()) or columns.get(column_name.lower())
+        if not col_info or not col_info.get("type"):
+            raise ValueError(f"Cannot determine column type for '{column_name}' in model '{model}'")
+        _require_numeric_histogram_column(model, column_name, col_info["type"])
+
+        return await self._tool_run_backed("histogram_diff", {**arguments, "column_type": col_info["type"]})
+
     async def _tool_run_backed(self, run_type: str, params: Dict[str, Any]) -> Dict[str, Any]:
         run = await self._request(
             "POST",
             "runs",
             json={"type": run_type, "params": params, "nowait": False},
         )
+        if run.get("status") == "Failed":
+            raise RecceException(run.get("error") or f"{run_type} run failed")
         result = run.get("result", run)
         # DRC-3532: surface run_id alongside the result so the summary agent can
         # cite the exact run inline via {{run:<run_id>}} markers. Additive: only
@@ -1517,7 +1547,7 @@ class RecceMCPServer:
                         Tool(
                             name="histogram_diff",
                             description=(
-                                "Compare numeric or datetime column distributions between base and current environments. "
+                                "Compare numeric column distributions between base and current environments. "
                                 "Returns histogram bin counts for both environments. Column type is auto-detected "
                                 "from the model catalog."
                             )
@@ -2315,6 +2345,7 @@ class RecceMCPServer:
             col_info = columns.get(column_name.lower())
         if not col_info or not col_info.get("type"):
             raise ValueError(f"Cannot determine column type for '{column_name}' in model '{model}'")
+        _require_numeric_histogram_column(model, column_name, col_info["type"])
 
         params = {**arguments, "column_type": col_info["type"]}
         task = HistogramDiffTask(params=params)

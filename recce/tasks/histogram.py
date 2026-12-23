@@ -125,6 +125,10 @@ def _is_histogram_supported(column_type):
     return True
 
 
+def supports_histogram_diff(column_type):
+    return _is_histogram_supported(column_type) and not _is_datetime_histogram_type(column_type)
+
+
 def is_integral_histogram_type(column_type):
     """Return whether an adapter-reported type can only contain integral values."""
     normalized_type = column_type.strip().upper()

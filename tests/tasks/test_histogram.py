@@ -1213,6 +1213,12 @@ def test_validator():
         )
 
 
+@pytest.mark.parametrize("case", HISTOGRAM_TYPE_POLICY, ids=lambda case: case["type"])
+def test_supports_histogram_diff_matches_the_web_ui_picker(case):
+    """Catch the MCP type rule drifting from supportsHistogramDiff in the web UI, which reads the same fixture."""
+    assert histogram.supports_histogram_diff(case["type"]) is case["picker_supported"]
+
+
 def test_is_column_type_supported_by_histogram():
     assert _is_histogram_supported("varchar") is False
     assert _is_histogram_supported("varchar(16)") is False

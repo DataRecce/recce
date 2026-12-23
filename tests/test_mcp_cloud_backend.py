@@ -5,6 +5,7 @@ import pytest
 
 pytest.importorskip("mcp")
 
+from recce.exceptions import RecceException  # noqa: E402
 from recce.mcp_server import (  # noqa: E402
     CloudBackend,
     InstanceSpawningError,
@@ -236,6 +237,75 @@ async def test_run_backed_tool_preserves_existing_run_id_key(cloud_requests):
     result = await backend.call_tool("row_count_diff", {"node_names": ["run_id"]})
 
     assert result["run_id"] == {"base": 1, "curr": 2}
+
+
+@pytest.mark.asyncio
+async def test_run_backed_tool_raises_the_error_of_a_failed_run(cloud_requests):
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(201, {"run_id": "run-1", "status": "Failed", "error": "boom", "result": None}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    with pytest.raises(RecceException, match="^boom$"):
+        await backend.call_tool("query", {"sql_template": "select * from missing"})
+
+
+@pytest.mark.asyncio
+async def test_histogram_diff_sends_the_column_type_from_the_session_model(cloud_requests):
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(200, {"nodes": ["model.pkg.orders"]}),
+        MockResponse(200, {"model": {"current": {"columns": {"AMOUNT": {"name": "AMOUNT", "type": "INTEGER"}}}}}),
+        MockResponse(201, {"run_id": "run-1", "status": "Finished", "result": {"min": 0}}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    result = await backend.call_tool("histogram_diff", {"model": "orders", "column_name": "amount"})
+
+    calls = cloud_requests.call_args_list
+    assert [call.args[1].rsplit("/", 1)[-1] for call in calls[1:]] == ["select", "model.pkg.orders", "runs"]
+    assert calls[1].kwargs["json"] == {"select": "orders"}
+    assert calls[3].kwargs["json"]["params"] == {
+        "model": "orders",
+        "column_name": "amount",
+        "column_type": "INTEGER",
+    }
+    assert result == {"min": 0, "run_id": "run-1"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("column_type", ["DATE", "TIMESTAMP", "VARCHAR"])
+async def test_histogram_diff_rejects_a_non_numeric_column_before_any_run(cloud_requests, column_type):
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(200, {"nodes": ["model.pkg.orders"]}),
+        MockResponse(200, {"model": {"current": {"columns": {"order_date": {"type": column_type}}}}}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    with pytest.raises(
+        ValueError,
+        match=f"^histogram_diff supports numeric columns only. Column 'order_date' in model 'orders' has type {column_type}.$",
+    ):
+        await backend.call_tool("histogram_diff", {"model": "orders", "column_name": "order_date"})
+
+    assert cloud_requests.call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_histogram_diff_rejects_a_column_with_no_known_type_before_any_run(cloud_requests):
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(200, {"nodes": ["model.pkg.orders"]}),
+        MockResponse(200, {"model": {"current": {"columns": {"order_date": {"type": "DATE"}}}}}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    with pytest.raises(ValueError, match="^Cannot determine column type for 'no_such_col' in model 'orders'$"):
+        await backend.call_tool("histogram_diff", {"model": "orders", "column_name": "no_such_col"})
+
+    assert cloud_requests.call_count == 3
 
 
 @pytest.mark.asyncio
