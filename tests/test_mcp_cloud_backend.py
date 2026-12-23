@@ -255,7 +255,7 @@ async def test_run_backed_tool_raises_the_error_of_a_failed_run(cloud_requests):
 async def test_histogram_diff_sends_the_column_type_from_the_session_model(cloud_requests):
     cloud_requests.side_effect = [
         MockResponse(204),
-        MockResponse(200, {"nodes": ["model.pkg.orders"]}),
+        MockResponse(200, {"lineage": {"nodes": {"model.pkg.orders": {"name": "orders"}}}}),
         MockResponse(200, {"model": {"current": {"columns": {"AMOUNT": {"name": "AMOUNT", "type": "INTEGER"}}}}}),
         MockResponse(201, {"run_id": "run-1", "status": "Finished", "result": {"min": 0}}),
     ]
@@ -264,8 +264,7 @@ async def test_histogram_diff_sends_the_column_type_from_the_session_model(cloud
     result = await backend.call_tool("histogram_diff", {"model": "orders", "column_name": "amount"})
 
     calls = cloud_requests.call_args_list
-    assert [call.args[1].rsplit("/", 1)[-1] for call in calls[1:]] == ["select", "model.pkg.orders", "runs"]
-    assert calls[1].kwargs["json"] == {"select": "orders"}
+    assert [call.args[1].rsplit("/", 1)[-1] for call in calls[1:]] == ["info", "model.pkg.orders", "runs"]
     assert calls[3].kwargs["json"]["params"] == {
         "model": "orders",
         "column_name": "amount",
@@ -275,11 +274,35 @@ async def test_histogram_diff_sends_the_column_type_from_the_session_model(cloud
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("model", ["orders", "model.pkg.orders"])
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_histogram_diff_reads_the_type_from_the_exact_model(cloud_requests, model, reverse):
+    """Catch the column type coming from a similar model, a source, or a removed node, in any node order."""
+    nodes = [
+        ("model.old_pkg.orders", {"name": "orders", "change_status": "removed"}),
+        ("model.pkg.orders", {"name": "orders"}),
+        ("model.pkg.orders_label", {"name": "orders_label"}),
+        ("source.pkg.raw.orders", {"name": "orders"}),
+    ]
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(200, {"lineage": {"nodes": dict(reversed(nodes) if reverse else nodes)}}),
+        MockResponse(200, {"model": {"current": {"columns": {"amount": {"type": "INTEGER"}}}}}),
+        MockResponse(201, {"run_id": "run-1", "status": "Finished", "result": {}}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    await backend.call_tool("histogram_diff", {"model": model, "column_name": "amount"})
+
+    assert cloud_requests.call_args_list[2].args[1].endswith("/models/model.pkg.orders")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("column_type", ["DATE", "TIMESTAMP", "VARCHAR"])
 async def test_histogram_diff_rejects_a_non_numeric_column_before_any_run(cloud_requests, column_type):
     cloud_requests.side_effect = [
         MockResponse(204),
-        MockResponse(200, {"nodes": ["model.pkg.orders"]}),
+        MockResponse(200, {"lineage": {"nodes": {"model.pkg.orders": {"name": "orders"}}}}),
         MockResponse(200, {"model": {"current": {"columns": {"order_date": {"type": column_type}}}}}),
     ]
     backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
@@ -297,7 +320,7 @@ async def test_histogram_diff_rejects_a_non_numeric_column_before_any_run(cloud_
 async def test_histogram_diff_rejects_a_column_with_no_known_type_before_any_run(cloud_requests):
     cloud_requests.side_effect = [
         MockResponse(204),
-        MockResponse(200, {"nodes": ["model.pkg.orders"]}),
+        MockResponse(200, {"lineage": {"nodes": {"model.pkg.orders": {"name": "orders"}}}}),
         MockResponse(200, {"model": {"current": {"columns": {"order_date": {"type": "DATE"}}}}}),
     ]
     backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")

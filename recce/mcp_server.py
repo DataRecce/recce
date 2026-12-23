@@ -266,8 +266,17 @@ class CloudBackend:
         if not column_name:
             raise ValueError("column_name is required")
 
-        nodes = (await self._request("POST", "select", json={"select": model})).get("nodes") or []
-        model_id = nodes[0] if nodes else model
+        nodes = ((await self._request("GET", "info")).get("lineage") or {}).get("nodes") or {}
+        model_id = next(
+            (
+                node_id
+                for node_id, node in nodes.items()
+                if node.get("name") == model
+                and node_id.startswith(("model.", "seed.", "snapshot."))
+                and node.get("change_status") != "removed"
+            ),
+            model,
+        )
         model_info = await self._request("GET", f"models/{quote(model_id, safe='')}")
         columns = ((model_info.get("model") or {}).get("current") or {}).get("columns") or {}
         col_info = columns.get(column_name) or columns.get(column_name.upper()) or columns.get(column_name.lower())

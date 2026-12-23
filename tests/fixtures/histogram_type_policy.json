@@ -38,6 +38,12 @@
   {"type": "TIMESTAMP_LTZ ( 9 )", "backend_supported": true, "picker_supported": false},
   {"type": "TIMESTAMP_NTZ(9)", "backend_supported": true, "picker_supported": false},
   {"type": "TIMESTAMP_TZ ( 9 )", "backend_supported": true, "picker_supported": false},
+  {"type": "STRING", "backend_supported": false, "picker_supported": false},
+  {"type": "string(255)", "backend_supported": false, "picker_supported": false},
+  {"type": "CHARACTER", "backend_supported": false, "picker_supported": false},
+  {"type": "CHARACTER(16)", "backend_supported": false, "picker_supported": false},
+  {"type": "character varying", "backend_supported": false, "picker_supported": false},
+  {"type": "CHARACTER VARYING(255)", "backend_supported": false, "picker_supported": false},
   {"type": "TIMEOUT", "backend_supported": true, "picker_supported": true},
   {"type": "MYSTERY_DECIMAL", "backend_supported": true, "picker_supported": true}
 ]

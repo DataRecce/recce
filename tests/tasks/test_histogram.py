@@ -20,7 +20,7 @@ from recce.tasks.histogram import (
 HISTOGRAM_TYPE_POLICY = json.loads(
     (Path(__file__).parents[1] / "fixtures" / "histogram_type_policy.json").read_text(encoding="utf-8")
 )
-UNSUPPORTED_TIME_TYPES = [case["type"] for case in HISTOGRAM_TYPE_POLICY if not case["backend_supported"]]
+UNSUPPORTED_TYPES = [case["type"] for case in HISTOGRAM_TYPE_POLICY if not case["backend_supported"]]
 SUPPORTED_TEMPORAL_TYPES = [
     case["type"] for case in HISTOGRAM_TYPE_POLICY if case["backend_supported"] and not case["picker_supported"]
 ]
@@ -1284,9 +1284,9 @@ def test_supported_temporal_aliases_use_datetime_execution_and_result_shape(colu
     }
 
 
-@pytest.mark.parametrize("column_type", UNSUPPORTED_TIME_TYPES)
-def test_histogram_task_rejects_every_time_alias_before_context_or_sql(column_type, monkeypatch):
-    """Catch time-only aliases reaching adapter setup or a warehouse query."""
+@pytest.mark.parametrize("column_type", UNSUPPORTED_TYPES)
+def test_histogram_task_rejects_every_unsupported_type_before_context_or_sql(column_type, monkeypatch):
+    """Catch unsupported types reaching adapter setup or a warehouse query."""
 
     def fail_if_context_is_opened():
         raise AssertionError("unsupported histogram type reached adapter setup")
@@ -1303,9 +1303,9 @@ def test_histogram_task_rejects_every_time_alias_before_context_or_sql(column_ty
         )
 
 
-@pytest.mark.parametrize("column_type", UNSUPPORTED_TIME_TYPES)
-def test_histogram_check_validator_rejects_every_time_alias(column_type):
-    """Catch saved checks accepting an alias that direct histogram tasks reject."""
+@pytest.mark.parametrize("column_type", UNSUPPORTED_TYPES)
+def test_histogram_check_validator_rejects_every_unsupported_type(column_type):
+    """Catch saved checks accepting a type that direct histogram tasks reject."""
     with pytest.raises(ValueError, match="not supported for histogram analysis"):
         HistogramDiffCheckValidator().validate(
             {

@@ -67,6 +67,9 @@ sql_integer_types = [
 
 sql_not_supported_types = [
     "CHAR",
+    "CHARACTER",
+    "CHARACTER VARYING",
+    "STRING",
     "VARCHAR",
     "TINYTEXT",
     "TEXT",
@@ -91,7 +94,7 @@ sql_not_supported_types = [
 ]
 
 sql_not_supported_types_pattern = [
-    r"^(CHAR|VARCHAR|NCHAR|NVARCHAR|VARCHAR2|NVARCHAR2)\(\d+\)$",  # String types with lengths
+    r"^(CHAR|CHARACTER|CHARACTER VARYING|STRING|VARCHAR|NCHAR|NVARCHAR|VARCHAR2|NVARCHAR2)\(\d+\)$",  # String types with lengths
 ]
 
 sql_time_only_type_pattern = re.compile(
