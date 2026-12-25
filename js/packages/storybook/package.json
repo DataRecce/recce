@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@datarecce/ui": "workspace:*",
-    "@tanstack/react-query": "5.108.7"
+    "@tanstack/react-query": "5.108.9"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -27,7 +27,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/browser-playwright": "^5.1.1",
     "@vitest/coverage-v8": "^5.1.1",
-    "msw": "^3.0.11",
+    "msw": "^3.0.13",
     "playwright": "^1.66.0",
     "storybook": "^10.6.8",
     "vitest": "^5.1.1"
