@@ -481,8 +481,8 @@ importers:
         specifier: ^1.66.0
         version: 1.66.1
       '@storybook/addon-docs':
-        specifier: ^10.6.8
-        version: 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))
+        specifier: ^11.0.7
+        version: 11.0.7(@types/react@19.3.4)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))
       '@storybook/addon-vitest':
         specifier: ^10.6.8
         version: 10.6.9(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))(vitest@5.1.2)
@@ -2378,11 +2378,11 @@ packages:
   '@shikijs/vscode-textmate@10.0.2':
     resolution: {integrity: sha512-83yeghZ2xxin3Nj8z1NMd/NCuca+gsYXswywDy5bHvwlWL8tpTQmzGeUuHd9FC3E/SBEMvzJRwWEOz5gGes9Qg==}
 
-  '@storybook/addon-docs@10.6.9':
-    resolution: {integrity: sha512-7OkDticuH8CUDRUtsV34Dk1vs6tgbGQ/wUQIGTerV5w4+17l+5r8ZhuSkcdVHhoxhfsodPGhB+x2Nmk5ROAqJg==}
+  '@storybook/addon-docs@11.0.7':
+    resolution: {integrity: sha512-r+6/ww+RZRhfbQbT1BOxA8w4yLlvtqleNyNF65g3Yi7/Ih9vOoxcQmwj2Yy5ZEPVH5mNlTzxUDJKiRFQCbQD3w==}
     peerDependencies:
       '@types/react': 19.3.4
-      storybook: ^10.6.9
+      storybook: ^11.0.7
     peerDependenciesMeta:
       '@types/react':
         optional: true
@@ -6529,20 +6529,16 @@ snapshots:
 
   '@shikijs/vscode-textmate@10.0.2': {}
 
-  '@storybook/addon-docs@10.6.9(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))':
+  '@storybook/addon-docs@11.0.7(@types/react@19.3.4)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))':
     dependencies:
       '@mdx-js/react': 3.1.1(@types/react@19.3.4)(react@19.3.1)
       '@storybook/icons': 2.1.0(react@19.3.1)
-      '@storybook/react-dom-shim': 10.6.9(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       storybook: 10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2)
-      ts-dedent: 2.3.0
       unplugin: 2.3.11
     optionalDependencies:
       '@types/react': 19.3.4
-    transitivePeerDependencies:
-      - '@types/react-dom'
 
   '@storybook/addon-vitest@10.6.9(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@10.6.9(@types/react@19.3.4)(react@19.3.1)(vitest@5.1.2))(vitest@5.1.2)':
     dependencies:

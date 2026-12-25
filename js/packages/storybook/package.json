@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
-    "@storybook/addon-docs": "^10.6.8",
+    "@storybook/addon-docs": "^11.0.7",
     "@storybook/addon-vitest": "^10.6.8",
     "@storybook/react": "^10.6.8",
     "@storybook/react-vite": "^10.6.8",
