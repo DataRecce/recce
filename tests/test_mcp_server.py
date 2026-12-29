@@ -8,7 +8,7 @@ pytest.importorskip("mcp")
 
 from recce.core import RecceContext  # noqa: E402
 from recce.mcp_server import RecceMCPServer, run_mcp_server  # noqa: E402
-from recce.models.types import Check, LineageDiff, RunType  # noqa: E402
+from recce.models.types import Check, LineageDiff, RunStatus, RunType  # noqa: E402
 from recce.server import RecceServerMode  # noqa: E402
 from recce.tasks.histogram import HistogramDiffTask  # noqa: E402
 from recce.tasks.profile import ProfileDiffTask  # noqa: E402
@@ -1586,35 +1586,66 @@ class TestRecceMCPServer:
                 await server._tool_histogram_diff({"model": "my_model", "column_name": "event_time"})
 
     @pytest.mark.asyncio
-    async def test_tool_create_check_rejects_time_histogram_before_persistence(self, mcp_server):
-        """Catch MCP create_check persisting or running a time-only histogram."""
-        server, _ = mcp_server
+    @pytest.mark.parametrize("caller_column_type", [None, "VARCHAR"])
+    async def test_tool_create_check_saves_a_histogram_with_the_looked_up_column_type(
+        self, mcp_server, caller_column_type
+    ):
+        """Catch create_check saving a histogram check with no column_type, or a type the tool would not use."""
+        server, mock_context = mcp_server
+        mock_context.build_name_to_unique_id_index.return_value = {"orders": "model.p.orders"}
+        mock_context.get_model.return_value = {"columns": {"amount": {"name": "amount", "type": "INTEGER"}}}
+        params = {"model": "orders", "column_name": "amount", "num_bins": 10}
+        if caller_column_type:
+            params["column_type"] = caller_column_type
         check_dao = MagicMock()
         check_dao.list.return_value = []
-        check_dao.create.return_value = Check(
-            name="time histogram",
-            type=RunType.HISTOGRAM_DIFF,
-            params={
-                "model": "my_model",
-                "column_name": "event_time",
-                "column_type": "TIME(6) WITH TIME ZONE",
-            },
-        )
+        run = MagicMock(status=RunStatus.FINISHED, error=None, result={})
+
+        with (
+            patch("recce.models.CheckDAO", return_value=check_dao),
+            patch("recce.apis.check_func.CheckDAO", return_value=check_dao),
+            patch("recce.apis.check_func.get_current_cloud_user", return_value=None),
+            patch("recce.apis.run_func.submit_run", return_value=(run, asyncio.sleep(0))) as submit_run,
+            patch("recce.apis.check_func.export_persistent_state"),
+        ):
+            result = await server._tool_create_check({"type": "histogram_diff", "name": "amount", "params": params})
+
+        expected = {"model": "orders", "column_name": "amount", "num_bins": 10, "column_type": "INTEGER"}
+        assert check_dao.create.call_args.args[0].params == expected
+        assert submit_run.call_args.kwargs["params"] == expected
+        assert result["created"] is True
+        mock_context.get_model.assert_called_once_with("model.p.orders", base=False)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("column_name", "message"),
+        [
+            ("event_time", "^histogram_diff supports numeric columns only"),
+            ("no_such_col", "^Cannot determine column type for 'no_such_col'"),
+        ],
+    )
+    async def test_tool_create_check_rejects_a_histogram_column_before_persistence(
+        self, mcp_server, column_name, message
+    ):
+        """Catch MCP create_check saving or running a histogram on a missing or non-numeric column."""
+        server, mock_context = mcp_server
+        mock_context.build_name_to_unique_id_index.return_value = {"my_model": "model.p.my_model"}
+        mock_context.get_model.return_value = {
+            "columns": {"event_time": {"name": "event_time", "type": "TIME(6) WITH TIME ZONE"}}
+        }
+        check_dao = MagicMock()
+        check_dao.list.return_value = []
 
         with (
             patch("recce.models.CheckDAO", return_value=check_dao),
             patch("recce.apis.check_func.CheckDAO", return_value=check_dao),
         ):
-            with pytest.raises(ValueError, match="not supported for histogram analysis"):
+            with pytest.raises(ValueError, match=message):
                 await server._tool_create_check(
                     {
                         "type": "histogram_diff",
                         "name": "time histogram",
-                        "params": {
-                            "model": "my_model",
-                            "column_name": "event_time",
-                            "column_type": "TIME(6) WITH TIME ZONE",
-                        },
+                        "params": {"model": "my_model", "column_name": column_name},
                     }
                 )
 
@@ -1623,7 +1654,7 @@ class TestRecceMCPServer:
     @pytest.mark.asyncio
     async def test_tool_create_check_validates_existing_time_histogram_before_update(self, mcp_server):
         """Catch idempotent MCP create mutating metadata before legacy params are rejected."""
-        server, _ = mcp_server
+        server, mock_context = mcp_server
         params = {
             "model": "my_model",
             "column_name": "event_time",
@@ -1637,9 +1668,11 @@ class TestRecceMCPServer:
         )
         check_dao = MagicMock()
         check_dao.list.return_value = [existing_check]
+        mock_context.build_name_to_unique_id_index.return_value = {"my_model": "model.p.my_model"}
+        mock_context.get_model.return_value = {"columns": {"event_time": {"type": "TIME(6) WITH TIME ZONE"}}}
 
         with patch("recce.models.CheckDAO", return_value=check_dao):
-            with pytest.raises(ValueError, match="not supported for histogram analysis"):
+            with pytest.raises(ValueError, match="^histogram_diff supports numeric columns only"):
                 await server._tool_create_check(
                     {
                         "type": "histogram_diff",

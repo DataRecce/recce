@@ -332,6 +332,61 @@ async def test_histogram_diff_rejects_a_column_with_no_known_type_before_any_run
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("caller_column_type", [None, "VARCHAR"])
+async def test_create_check_saves_a_histogram_with_the_session_column_type(cloud_requests, caller_column_type):
+    """Catch create_check posting a histogram check with no column_type, or a type the tool would not use."""
+    params = {"model": "orders", "column_name": "amount", "num_bins": 10}
+    if caller_column_type:
+        params["column_type"] = caller_column_type
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(200, {"lineage": {"nodes": {"model.pkg.orders": {"name": "orders"}}}}),
+        MockResponse(200, {"model": {"current": {"columns": {"amount": {"type": "INTEGER"}}}}}),
+        MockResponse(200, {"check_id": "check-1"}),
+        MockResponse(200, {"run_id": "run-1", "status": "Finished", "result": {}}),
+        MockResponse(200, {"check_id": "check-1", "is_checked": True}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    result = await backend.call_tool("create_check", {"name": "amount", "type": "histogram_diff", "params": params})
+
+    post_check = cloud_requests.call_args_list[3]
+    assert post_check.args[:2] == ("POST", "https://cloud.reccehq.com/api/v2/sessions/sess-123/checks")
+    assert post_check.kwargs["json"]["params"] == {
+        "model": "orders",
+        "column_name": "amount",
+        "num_bins": 10,
+        "column_type": "INTEGER",
+    }
+    assert result["run_executed"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("column_name", "message"),
+    [
+        ("order_date", "^histogram_diff supports numeric columns only"),
+        ("no_such_col", "^Cannot determine column type for 'no_such_col'"),
+    ],
+)
+async def test_create_check_rejects_a_histogram_column_before_any_check_is_posted(cloud_requests, column_name, message):
+    cloud_requests.side_effect = [
+        MockResponse(204),
+        MockResponse(200, {"lineage": {"nodes": {"model.pkg.orders": {"name": "orders"}}}}),
+        MockResponse(200, {"model": {"current": {"columns": {"order_date": {"type": "DATE"}}}}}),
+    ]
+    backend = await CloudBackend.create(session_id="sess-123", api_token="token-abc")
+
+    with pytest.raises(ValueError, match=message):
+        await backend.call_tool(
+            "create_check",
+            {"name": "h", "type": "histogram_diff", "params": {"model": "orders", "column_name": column_name}},
+        )
+
+    assert cloud_requests.call_count == 3
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("check_type", ["schema_diff", "lineage_diff"])
 async def test_run_check_does_not_post_a_run_for_schema_or_lineage_diff(cloud_requests, check_type):
     # Same 400 as create_check, on a check that run_check did not create.

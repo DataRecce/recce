@@ -259,8 +259,10 @@ class CloudBackend:
         return await self._tool_run_backed(run_type, params)
 
     async def _tool_histogram_diff(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
-        model = arguments.get("model")
-        column_name = arguments.get("column_name")
+        column_type = await self._histogram_column_type(arguments.get("model"), arguments.get("column_name"))
+        return await self._tool_run_backed("histogram_diff", {**arguments, "column_type": column_type})
+
+    async def _histogram_column_type(self, model: Optional[str], column_name: Optional[str]) -> str:
         if not model:
             raise ValueError("model is required")
         if not column_name:
@@ -283,8 +285,7 @@ class CloudBackend:
         if not col_info or not col_info.get("type"):
             raise ValueError(f"Cannot determine column type for '{column_name}' in model '{model}'")
         _require_numeric_histogram_column(model, column_name, col_info["type"])
-
-        return await self._tool_run_backed("histogram_diff", {**arguments, "column_type": col_info["type"]})
+        return col_info["type"]
 
     async def _tool_run_backed(self, run_type: str, params: Dict[str, Any]) -> Dict[str, Any]:
         run = await self._request(
@@ -356,6 +357,10 @@ class CloudBackend:
 
     async def _tool_create_check(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         check_type = arguments["type"]
+        params = arguments.get("params", {})
+        if check_type == "histogram_diff":
+            column_type = await self._histogram_column_type(params.get("model"), params.get("column_name"))
+            params = {**params, "column_type": column_type}
         check = await self._request(
             "POST",
             "checks",
@@ -363,7 +368,7 @@ class CloudBackend:
                 "name": arguments.get("name"),
                 "description": arguments.get("description", ""),
                 "type": check_type,
-                "params": arguments.get("params", {}),
+                "params": params,
                 "view_options": arguments.get("view_options", {}),
             },
         )
@@ -2333,8 +2338,15 @@ class RecceMCPServer:
 
     async def _tool_histogram_diff(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         """Execute histogram diff task with auto-detected column type"""
-        model = arguments.get("model")
-        column_name = arguments.get("column_name")
+        column_type = self._histogram_column_type(arguments.get("model"), arguments.get("column_name"))
+        params = {**arguments, "column_type": column_type}
+        task = HistogramDiffTask(params=params)
+        result = await asyncio.get_event_loop().run_in_executor(None, task.execute)
+        if hasattr(result, "model_dump"):
+            result = result.model_dump(mode="json")
+        return self._maybe_add_single_env_warning(result)
+
+    def _histogram_column_type(self, model: Optional[str], column_name: Optional[str]) -> str:
         if not model:
             raise ValueError("model is required")
         if not column_name:
@@ -2355,13 +2367,7 @@ class RecceMCPServer:
         if not col_info or not col_info.get("type"):
             raise ValueError(f"Cannot determine column type for '{column_name}' in model '{model}'")
         _require_numeric_histogram_column(model, column_name, col_info["type"])
-
-        params = {**arguments, "column_type": col_info["type"]}
-        task = HistogramDiffTask(params=params)
-        result = await asyncio.get_event_loop().run_in_executor(None, task.execute)
-        if hasattr(result, "model_dump"):
-            result = result.model_dump(mode="json")
-        return self._maybe_add_single_env_warning(result)
+        return col_info["type"]
 
     async def _tool_impact_analysis(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
         """Discover the impact of dbt model changes."""
@@ -3194,6 +3200,8 @@ class RecceMCPServer:
         approve = arguments.get("approve", True)
 
         if check_type == RunType.HISTOGRAM_DIFF:
+            column_type = self._histogram_column_type(params.get("model"), params.get("column_name"))
+            params = {**params, "column_type": column_type}
             _validate_check(check_type, params)
 
         # Idempotency: find existing check with same (type, params)
